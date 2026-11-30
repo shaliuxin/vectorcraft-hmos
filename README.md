@@ -6,10 +6,10 @@
 
 ## 下载安装
 
-当前版本 **0.24.1**，可安装的未签名 HAP 由 GitHub Releases 提供：
+当前版本 **0.25.0**，可安装的未签名 HAP 由 GitHub Releases 提供：
 
-- [Release 页面（v0.24.1）](https://github.com/shaliuxin/vectorcraft-hmos/releases/tag/v0.24.1)
-- [直接下载 VectorCraft-0.24.1-unsigned.hap](https://github.com/shaliuxin/vectorcraft-hmos/releases/download/v0.24.1/VectorCraft-0.24.1-unsigned.hap)（246,004,344 B，MD5 `54c265919bdd247facb3d477b5d445ca`）
+- [Release 页面（v0.25.0）](https://github.com/shaliuxin/vectorcraft-hmos/releases/tag/v0.25.0)
+- [直接下载 VectorCraft-0.25.0-unsigned.hap](https://github.com/shaliuxin/vectorcraft-hmos/releases/download/v0.25.0/VectorCraft-0.25.0-unsigned.hap)（526,131,072 B，MD5 `7c36e9d5445223f15eb6162f45910d26`）
 
 未签名包需要用**你自己的 DevEco 签名证书**重签后才能安装：DevEco 自动签名生成的 Profile 绑定构建机的设备 UDID，本机签名包在别人的设备上装不上。重签步骤见下文「签名说明」。
 
@@ -44,9 +44,9 @@ ArkTS（`EntryAbility` + `XComponent`）→ C++ NAPI 桥（产物 `libvectorcraf
    ├── vectorcraft/       # 上游 storytold/vectorcraft
    └── vectorcraft-hmos/  # 本仓库
    ```
-   本仓库当前对齐上游**正式版 v0.24.1**，提交 `f4922aa7ac99a4f6d56fc68a83a44945207ec610`
-   （2026-11-12 发布；其 workspace 版本为 `0.24.1`，故本仓库 `versionName` = `0.24.1`、
-   `versionCode` = `24001`）。
+   本仓库当前对齐上游**正式版 v0.25.0**，提交 `acaa80f`
+   （其 workspace 版本为 `0.25.0`，故本仓库 `versionName` = `0.25.0`、
+   `versionCode` = `25000`）。
    path 依赖从 `native/rust/Cargo.toml` 出发为 `../../../vectorcraft/crates/*`。
 
    **升级上游时**：`[patch]` 只对 workspace 根生效，而本仓库的 Rust 适配层是独立

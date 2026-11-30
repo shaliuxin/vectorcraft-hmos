@@ -1,34 +1,42 @@
 //! 鸿蒙专属 FFI 边界。矢量绘图引擎与全部文档处理逻辑保持在安全 Rust 上游（vectorcraft）。
 //!
-//! 与 gridcraft/wordcraft 同构：VectorCraft 的 `VectorcraftApp` 已把宿主缝直接暴露为
-//! `new(Session, Services)` / `install_ime_reset_hooks(ctx)` / `raw_input_hook(ctx, raw)` /
-//! `tick(ctx)` / `finish_ime_logic(ctx)` / `ui(ui)` / `run(id, params)`（上游 app.rs 注释：
-//! "eframe isn't a dependency of this crate (the host owns the event loop)"），本适配层正是它的
-//! 第三个宿主实现（与 apps/vectorcraft 桌面、apps/vectorcraft-web 并列），与 gridcraft 的
-//! SheetApp / solidcraft 的 SolveApp 同构。
+//! 本适配层是 vectorcraft 的第三个宿主实现（与 apps/vectorcraft 桌面、apps/vectorcraft-web 并列），
+//! 与 gridcraft 的 SheetApp / solidcraft 的 SolveApp 同构。
 //!
-//! 与 gridcraft 的关键差异（须注意）：
-//! - 字体/主题：上游 `VectorcraftApp::ui` 内部做 `ui_setup`（`theme::interface_fonts` + `set_fonts`
-//!   + 图片加载器），**不需要**宿主像 gridcraft 那样显式调 `setup_context`。CJK 兜底仍须宿主用
-//!   `Context::add_font(FontInsert)` 以最低优先级追加（上游 `interface_fonts` 无 CJK）。
-//! - 文件：上游 open/save **依赖 `Services.read`/`write`**（`io/open.rs` 无 reader 即报
-//!   "no file reader"，`io/save.rs` 同理），不像 gridcraft 直接 `std::fs`。OHOS 沙箱路径可被
-//!   `std::fs` 读写，故这里以 `std::fs` 实现 read/write/exists/read_head，打开/另存为经 bridge
-//!   弹 ArkTS 选择器拿沙箱路径（桌面式，download 留空）。
-//! - 关闭：vectorcraft 在 `VectorcraftApp::tick` 里读 `ctx.input(|i| i.viewport().close_requested())`
-//!   （`crates/ui-egui/src/app.rs:345`），有未保存文档就发 `ViewportCommand::CancelClose` 并弹
-//!   `saveChanges`。**宿主必须像 eframe 的 `App::logic`、web shell 的 `logic`、GridCraft 的
-//!   `editor_frame` 那样，把 tick 放在 `ctx.run_ui` 的 pass 内、`ui()` 之前**：上游注释明确写了
-//!   logic-only pass 读的是「上一帧已显示帧」的 input。若把 tick 放在 run_ui 之外，
-//!   `ViewportEvent::Close` 永远慢一帧，宿主当帧收不到 CancelClose 就误判「无未保存」，直接
-//!   notify("close") → terminateSelf()，窗口静默关闭、不弹保存框（真机实测过的故障）。
-//!   保存/丢弃完成后上游写 `app.ui.status == "quit"`（桌面宿主 `apps/vectorcraft/src/app.rs:159`
-//!   据此发 `ViewportCommand::Close`），鸿蒙宿主没有 eframe 包装层，须自己锁存该信号后才放行。
+//! **v0.25.0 起宿主缝改由 craft 运行时驱动**（不再是 v0.24.1 的自包含 `raw_input_hook + tick +
+//! finish_ime_logic`）。初始化与帧循环契约（顺序照搬 web 宿主 apps/vectorcraft-web/src/web.rs）：
+//!
+//!   初始化（一次性，首帧前）：
+//!     1. `embed::install(ctx, InstallSpec::new(ShellInfo::current(), Arc::new(NoWindows)), &ui_fonts())`
+//!        —— 装字体栈（`ui_fonts()` 非 wasm 分支走 SystemCandidates 自动补 CJK）+ craft 运行时。
+//!     2. `egui_extras::install_image_loaders(ctx)` —— 图片格式加载器。
+//!     3. `Host::builder(AppInfo{..}).i18n(i18n::shared()).files(Arc<OhosFiles>).install(ctx)`
+//!        —— 装 i18n/settings/files 后端（files 用 `files_backend::OhosFiles`，对接 bridge 弹系统选择器）。
+//!     4. `VectorcraftApp::new(session, services).adopt_context(ctx)` —— 建 app 并绑定本渲染 ctx。
+//!
+//!   每帧（run_ui pass 内、ui() 之前）：
+//!     - `app.raw_input(ctx, raw)` + `embed::before_input(ctx, |out| app.frame_input(out))`（执行上一帧命令）
+//!     - `app.tick(ctx)` + `embed::logic(ctx, || app.close_decision())`（关窗决策，Hold=有未保存→弹框）
+//!     - `app.ui(ui)`
+//!
+//! 关键差异（须注意）：
+//! - **关窗**：v0.24.1 在 `tick` 里自动读 `close_requested` 弹框；v0.25.0 改宿主主动调
+//!   `app.close_decision()`（经 `embed::logic`），返回 `Hold`（有未保存→弹框）/`Close`（可关）。
+//!   仍须在 run_ui pass 内、ui() 之前（否则读到上一帧 input，关窗事件慢一帧，同 v0.24.1 教训）。
+//!   用户保存/丢弃后上游写 `app.ui.status == "quit"`，宿主锁存该信号才放行 terminateSelf()。
+//! - **IME**：v0.24.1 的 `install_ime_reset_hooks` / `finish_ime_logic` 在 v0.25.0 **已移除**，IME 走
+//!   egui 标准路径（`raw.events` 文本事件 + `platform_output.ime`），宿主注入事件即可，不需单独 hook。
+//! - **文件**：v0.24.1 的 `Services::pick_open/pick_save/open_url` 在 v0.25.0 **已移除**，文件选择走
+//!   `Host::files`（`craft::host::Files` trait，`files_backend::OhosFiles` 实现，pick 异步弹 bridge
+//!   系统选择器），文件读写走 `Services::read/write`（OHOS 沙箱 `std::fs`）。
+//! - **CJK 字体**：`ui_fonts()` 的 SystemCandidates 已尝试系统字体；仍以最低优先级 `add_font` 追加
+//!   系统字体字节兜底，确保中文工具栏/菜单不出 tofu 方块。
 #![allow(clippy::needless_lifetimes)]
 mod appearance;
 mod bridge;
 mod display_color;
 mod file_open;
+mod files_backend;
 mod form_factor;
 mod input;
 mod locale;
@@ -36,19 +44,25 @@ mod render;
 
 use serde::Deserialize;
 use vectorcraft_ui_egui::io::open_path;
-use vectorcraft_ui_egui::{FilePick, Services, VectorcraftApp};
+use vectorcraft_ui_egui::{Services, VectorcraftApp};
+// v0.25.0 起 vectorcraft 的宿主缝改由 craft 运行时驱动（`embed::install` + `Host` + 每帧
+// `before_input`/`logic`），与 apps/vectorcraft 桌面、apps/vectorcraft-web 同一套契约。鸿蒙是
+// 无窗口句柄、无 eframe 的第三宿主，窗口系统用 craft 的 no-op 后端 `NoWindows`，字体用上游
+// `ui_fonts()`（非 wasm 分支走 `SystemCandidates`，自动补 CJK）。
+use craft::host::target::ShellInfo;
+use craft::host::AppInfo;
+use craft::ui::shell::embed;
+use craft::ui::InstallSpec;
+use craft::window::system::NoWindows;
 use std::{
-    pin::Pin,
     sync::{
         OnceLock,
         mpsc,
         atomic::{AtomicI8, Ordering},
     },
-    task::{Context, Poll, Wake, Waker},
     time::{Duration, Instant},
 };
 use std::sync::Arc;
-use std::sync::Mutex;
 
 /// 把 `log` crate 的记录转到 hilog：wgpu-hal 的 EGL 诊断（平台选择 / surface 创建 / swap 失败）
 /// 默认没有 logger 就会被丢掉，设备上完全看不见。
@@ -412,10 +426,32 @@ fn worker(config: Config, rx: mpsc::Receiver<Message>) {
         &[],
     );
 
+    // craft 运行时初始化（v0.25.0 宿主缝的强制前置，顺序与 web 宿主 apps/vectorcraft-web/src/web.rs 一致）：
+    //   1) embed::install —— 装字体栈 + craft 运行时（字体用上游 `ui_fonts()`，非 wasm 分支走
+    //      `SystemCandidates` 自动补 CJK；失败即无法继续）
+    //   2) egui_extras::install_image_loaders —— 图片格式加载器
+    //   3) Host::builder(...).install(ctx) —— 装 i18n / settings / files 后端（files 用鸿蒙选择器后端
+    //      `files_backend::OhosFiles`，对接现有 bridge 弹 ArkTS 系统选择器）
+    // 完成后 `VectorcraftApp::new` 才能从 ctx 读到 Host，`adopt_context` 再绑定本渲染 ctx。
+    if let Err(e) = embed::install(&ctx, InstallSpec::new(ShellInfo::current(), Arc::new(NoWindows)), &vectorcraft_ui_egui::ui_fonts()) {
+        bridge::notify(0, "error", &format!("craft embed::install failed: {e}"), &[]);
+        return;
+    }
+    egui_extras::install_image_loaders(&ctx);
+    craft::host::Host::builder(AppInfo {
+        id: "vectorcraft",
+        name: "VectorCraft",
+        version: env!("CARGO_PKG_VERSION"),
+    })
+    .i18n(vectorcraft_ui_egui::i18n::shared())
+    .files(Arc::new(files_backend::OhosFiles::new(&config.files)))
+    .install(&ctx);
+
     // vectorcraft 的 session：`new` 会为每个已开文档建 view；空 session 时上游显示 Home（文件>新建/打开）。
     // 与 gridcraft 一样，首启给一个空文档，编辑器立即可用（`file.new` 走引擎，尺寸取可视区比例）。
     let session = vectorcraft_engine::Session::new();
     let mut app = VectorcraftApp::new(session, services(&config.files));
+    app.adopt_context(&ctx);
     if app.session.documents().is_empty() {
         if let Err(e) = app.run("file.new", serde_json::json!({ "width": 800, "height": 600 })) {
             bridge::notify(0, "diagnostic", &format!("file.new skipped: {e}"), &[]);
@@ -424,25 +460,27 @@ fn worker(config: Config, rx: mpsc::Receiver<Message>) {
     bridge::notify(
         0,
         "diagnostic",
-        &format!("interface language: {}", app.ui_language().code()),
+        &format!("interface language: {:?}", app.ui_language()),
         &[],
     );
 
-    // 上游 `ui()` 内部会 `install_hooks` + `set_fonts`（`theme::interface_fonts`，无 CJK），
-    // 但 `ui_setup` 的注释要求：在**首个 run_ui pass 之前**宿主先 `install_ime_reset_hooks`。
-    VectorcraftApp::install_ime_reset_hooks(&ctx);
-
-    // 鸿蒙 CJK 字体注入（真机实测必需）：上游 `theme::interface_fonts()` 无 CJK 字形，中文工具栏/
-    // 菜单全是 tofu 方块。用 egui 0.37 的增量 API 把系统字体字节以最低优先级追加到所有字体族：
-    // 只在既有字体找不到字形时兜底，不覆盖拉丁字形、不改上游字体定义与主题。`ui_setup` 的
-    // `set_fonts` 只设基础定义，`add_font` 的插入在其之上叠加，二者不互相覆盖。
+    // v0.25.0 起 `install_ime_reset_hooks` 已移除：IME 走 egui 标准路径（`raw.events` 的文本事件 +
+    // `platform_output.ime`），宿主注入事件即可，不再需要单独的 reset hook。
+    // 鸿蒙 CJK 字体兜底（真机实测必需，双保险）：v0.25.0 的 CJK 由 `ui_fonts()` 的 `SystemCandidates`
+    // 按需加载系统字体，但 OHOS 的字体枚举路径是否被 craft 命中未定，这里再按最低优先级把 CJK 字体
+    // 字节追加到 egui 全部标准字体族（egui 所有文本渲染最终都落到 Proportional/Monospace，其余族是
+    // 别名/自定义），确保中文工具栏/菜单不出 tofu 方块。v0.25.0 移除了 `theme::interface_fonts`，
+    // 改用 egui 内建的标准族枚举。
     if let Some(bytes) = locale::cjk_font_bytes(&config.language) {
-        let families: Vec<egui::FontFamily> =
-            vectorcraft_ui_egui::theme::interface_fonts()
-                .families
-                .keys()
-                .cloned()
-                .collect();
+        // 本 egui fork 的 `FontFamily` 只有 Proportional / Monospace / Name 三个变体；craft
+        // （`ui-contract::fonts`）实际用到的 UI 族是 Proportional、Monospace、"semibold"、"tab-title"。
+        // CJK 字节按最低优先级追加到这 4 个族，覆盖 craft 全部 UI 文本，中文不出 tofu。
+        let families: Vec<egui::FontFamily> = vec![
+            egui::FontFamily::Proportional,
+            egui::FontFamily::Monospace,
+            egui::FontFamily::Name("semibold".into()),
+            egui::FontFamily::Name("tab-title".into()),
+        ];
         let count = families.len();
         ctx.add_font(egui::FontInsert {
             name: "hmos-cjk-han".to_owned(),
@@ -465,9 +503,8 @@ fn worker(config: Config, rx: mpsc::Receiver<Message>) {
 
     bridge::notify(0, "stage", "editor ready", &[]);
 
-    // 起始逻辑帧（无用户输入）：让 app 在宿主登记后先跑一次 tick + IME 收尾。
+    // 起始逻辑帧（无用户输入）：让 app 在宿主登记后先跑一次 tick（v0.25.0 无 finish_ime_logic）。
     app.tick(&ctx);
-    app.finish_ime_logic(&ctx);
 
     let mut render = match render::Render::new(config.display_p3) {
         Ok(render) => render,
@@ -646,9 +683,11 @@ fn worker(config: Config, rx: mpsc::Receiver<Message>) {
                             viewport.events.push(egui::ViewportEvent::Close);
                             close = false;
                         }
-                        // vectorcraft 的宿主缝（与桌面 eframe::App 一致）：raw_input_hook 做迭代边界 +
-                        // 填充 raw；tick 在 logic 相；finish_ime_logic 收尾；ui 在 run_ui 相。
-                        app.raw_input_hook(&ctx, &mut raw);
+                        // vectorcraft 的宿主缝（v0.25.0 craft 运行时，与 web 宿主 apps/vectorcraft-web 一致）：
+                        //   raw_input 做迭代边界 + 填充 raw；before_input 执行上一帧触发的命令（frame_input）；
+                        //   tick + close_decision(logic) 在 run_ui pass 内（见 editor_frame）；ui 在 run_ui 相。
+                        app.raw_input(&ctx, &mut raw);
+                        embed::before_input(&ctx, |out| app.frame_input(out));
                         let output = editor_frame(&ctx, &mut app, raw);
                         for command in &output.platform_output.commands {
                             if let egui::OutputCommand::OpenUrl(url) = command {
@@ -742,14 +781,15 @@ fn editor_frame(
     app: &mut VectorcraftApp,
     raw: egui::RawInput,
 ) -> egui::FullOutput {
-    // 与 eframe `App::logic`、web shell `logic`、GridCraft `editor_frame` 一致：logic
-    // （tick + IME 收尾）必须在 run_ui 的 pass **内**、ui() 之前，tick 才能读到本帧 raw 的
-    // viewport 状态（尤其 `close_requested()`）。放在 pass 外会读到上一帧 input，关窗事件
-    // 慢一帧，宿主当帧收不到 CancelClose 便误判「无未保存」而静默关闭窗口。
+    // 与 web shell `logic` 一致：logic（tick + close_decision）必须在 run_ui 的 pass **内**、ui() 之前，
+    // close_decision 才能读到本帧 raw 的 viewport 状态（尤其 `close_requested()`）。放在 pass 外会读到
+    // 上一帧 input，关窗事件慢一帧，宿主当帧收不到 CancelClose 便误判「无未保存」而静默关闭窗口。
     ctx.run_ui(raw, |ui| {
         if ui.ctx().current_pass_index() == 0 {
             app.tick(ui.ctx());
-            app.finish_ime_logic(ui.ctx());
+            // v0.25.0 关窗：宿主主动调 close_decision()（Hold=有未保存→上游弹框/发 CancelClose；
+            // Close=无未保存→放行）。必须在有 viewport input 的 pass 内，语义同 v0.24.1 的 tick 内读。
+            embed::logic(ui.ctx(), || app.close_decision());
         }
         app.ui(ui);
     })
@@ -797,19 +837,19 @@ fn close_action(
 /// - 桌面专属服务（system_clipboard/print/reveal/open_file/pick_folder/screen_color/…）鸿蒙首版
 ///   留空（None），对应菜单项在上游会给出"不可用"提示。
 #[cfg(target_env = "ohos")]
-fn services(files: &str) -> Services {
+fn services(_files: &str) -> Services {
     let mut s = Services::default();
-    let files = files.to_string();
     // 上游 io/open.rs `read()` 无 reader 即报错；用 std::fs 读沙箱路径。
     s.read = Some(Box::new(|p: &str| std::fs::read(p).map_err(|e| e.to_string())));
     s.read_head = Some(Box::new(|p: &str, max: usize| read_file_head(p, max)));
     // 保存覆盖当前文档（已有沙箱路径）时上游用 services.write；web 式下载路径不受影响。
     s.write = Some(Box::new(|p: &str, b: &[u8]| std::fs::write(p, b).map_err(|e| e.to_string())));
-    s.exists = Some(Box::new(|p: &str| std::path::Path::new(p).exists()));
-    // 打开：经 bridge 弹 ArkTS 选择器，拿沙箱路径。上游闭包收 `&FilePick`（建议名/过滤器），
-    // 鸿蒙首版忽略它，仅按 open 语义取一条路径。
-    s.pick_open = Some(Box::new(move |_: &FilePick| file_picker("open", &files)));
+    // v0.25.0：`ExistsFn = Arc<dyn Fn(&str) -> bool + Send + Sync>`（从 `Box` 改为 `Arc`）。
+    s.exists = Some(Arc::new(|p: &str| std::path::Path::new(p).exists()));
     // 另存为 / 导出：web 式下载（见上方说明）——把编码后字节交给 ArkTS 写盘（同步请求，等写盘结果）。
+    // v0.25.0：`pick_open`/`pick_save`/`open_url` 已从 Services 移除——文件选择走 `Host::files`
+    // （`files_backend::OhosFiles`，对接 bridge 弹 ArkTS 系统选择器），打开外链走 egui 的
+    // `OutputCommand::OpenUrl`（Frame 分支已处理）。
     s.download = Some(Box::new(|name: &str, bytes: &[u8]| {
         match bridge::request("download", name, bytes) {
             Ok(_) => {
@@ -822,9 +862,6 @@ fn services(files: &str) -> Services {
             }
         }
     }));
-    s.pick_save = None;
-    // 打开外链：经 bridge 通知 ArkTS（best-effort）。
-    s.open_url = Some(Box::new(|url: &str| bridge::notify(0, "url", url, &[])));
     s
 }
 
@@ -840,69 +877,8 @@ fn open_into_app(app: &mut VectorcraftApp, path: &str) {
     }
 }
 
-/// 文件选择器：在独立线程里同步向 ArkTS 请求文件，拿到沙箱路径后交给上游 open/save 逻辑。
-#[cfg(target_env = "ohos")]
-fn file_picker(kind: &str, text: &str) -> Option<String> {
-    struct Inner {
-        value: Mutex<Option<Option<String>>>,
-        waker: Mutex<Option<Waker>>,
-    }
-    impl Wake for Inner {
-        fn wake(self: Arc<Self>) {
-            if let Some(w) = self.waker.lock().unwrap().take() {
-                w.wake();
-            }
-        }
-    }
-    struct Answer {
-        inner: Arc<Inner>,
-    }
-    impl std::future::Future for Answer {
-        type Output = Option<String>;
-        fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
-            if let Some(v) = self.inner.value.lock().unwrap().take() {
-                return Poll::Ready(v);
-            }
-            *self.inner.waker.lock().unwrap() = Some(cx.waker().clone());
-            Poll::Pending
-        }
-    }
-    let inner = Arc::new(Inner {
-        value: Mutex::new(None),
-        waker: Mutex::new(None),
-    });
-    let answer = Answer { inner: inner.clone() };
-    let kind = kind.to_string();
-    let text = text.to_string();
-    let join = std::thread::spawn(move || {
-        log::info!("[vc] file_picker request kind={kind} text={text:?}");
-        let path = match bridge::request(&kind, &text, &[]) {
-            // ArkTS 已在沙箱准备好文件；直接把回传路径交给上游 open/save 逻辑。
-            Ok((name, _bytes)) if !name.is_empty() => Some(name),
-            Ok((name, _bytes)) => {
-                log::warn!("[vc] file_picker kind={kind} returned an empty name (len={})", name.len());
-                None
-            }
-            Err(e) => {
-                // 用户在系统选择器点「取消」时，ArkTS 以 "cancelled" 回传——这是正常流程，不是错误。
-                let lower = e.to_ascii_lowercase();
-                if lower == "cancelled" || lower.contains("cancel") {
-                    log::info!("[vc] file_picker kind={kind} cancelled by user ({e})");
-                } else {
-                    log::warn!("[vc] file_picker kind={kind} failed: {e}");
-                    bridge::notify(0, "error", &e, &[]);
-                }
-                None
-            }
-        };
-        log::info!("[vc] file_picker kind={kind} resolved path={path:?}");
-        *inner.value.lock().unwrap() = Some(path);
-        Arc::clone(&inner).wake();
-    });
-    let path = pollster::block_on(answer);
-    let _ = join.join();
-    path
-}
+// 文件选择器已迁移到 `files_backend::OhosFiles`（craft `Files` trait，v0.25.0 起），旧的同步
+// `file_picker` 不再需要。
 
 #[cfg(not(target_env = "ohos"))]
 fn worker(_config: Config, _rx: mpsc::Receiver<Message>) {
