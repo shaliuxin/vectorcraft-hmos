@@ -1,6 +1,6 @@
 [package]
 name = "vectorcraft-hmos"
-version = "0.25.0"
+version = "0.25.1"
 edition = "2021"
 license = "MIT OR Apache-2.0"
 publish = false
@@ -29,8 +29,8 @@ vectorcraft-engine = { path = "../../../vectorcraft/crates/engine" }
 # v0.25.0 起宿主缝由 craft 运行时驱动：`embed::install` / `embed::before_input` /
 # `embed::logic` / `InstallSpec` / `ShellInfo` / `ui_fonts` 全部经 craft 的 `ui`/`host`/`window`
 # re-export 暴露（与上游 apps/vectorcraft、apps/vectorcraft-web 同一依赖）。rev 必须与
-# vectorcraft 根 Cargo.toml 的 craft 依赖一致（craft-libs @ 186a229c）。
-craft = { git = "https://github.com/storytold/craft-libs", rev = "186a229c8da8db5916f8a863dfd894f1879af735" }
+# vectorcraft 根 Cargo.toml 的 craft 依赖一致（craft-libs @ 149eb2fa）。
+craft = { git = "https://github.com/storytold/craft-libs", rev = "149eb2fabd1c73d17ed78f399439f9d2ea2a0380" }
 # egui 0.37 / egui-wgpu 0.37：与 vectorcraft 根 Cargo.toml 的 [patch] 同一 git fork rev，
 # 否则跨边界 egui 类型全对不上。egui features 与 ui-egui 保持一致（bytemuck/default_fonts/monochrome_emoji_fonts）。
 egui = { version = "0.37", features = ["bytemuck", "default_fonts", "monochrome_emoji_fonts"] }
@@ -61,15 +61,15 @@ libc = "0.2"
 # 版本/实现不匹配而编译失败。
 [patch.crates-io]
 # PDF 依赖：vectorcraft-pdf 经 workspace 引 hayro/krilla，patch 到 craft-libs 的 rev。
-hayro-syntax = { git = "https://github.com/storytold/craft-libs", rev = "186a229c8da8db5916f8a863dfd894f1879af735" }
-hayro-interpret = { git = "https://github.com/storytold/craft-libs", rev = "186a229c8da8db5916f8a863dfd894f1879af735" }
-hayro-jbig2 = { git = "https://github.com/storytold/craft-libs", rev = "186a229c8da8db5916f8a863dfd894f1879af735" }
-hayro-cmap = { git = "https://github.com/storytold/craft-libs", rev = "186a229c8da8db5916f8a863dfd894f1879af735" }
-hayro-postscript = { git = "https://github.com/storytold/craft-libs", rev = "186a229c8da8db5916f8a863dfd894f1879af735" }
-krilla = { git = "https://github.com/storytold/craft-libs", rev = "186a229c8da8db5916f8a863dfd894f1879af735" }
+hayro-syntax = { git = "https://github.com/storytold/craft-libs", rev = "149eb2fabd1c73d17ed78f399439f9d2ea2a0380" }
+hayro-interpret = { git = "https://github.com/storytold/craft-libs", rev = "149eb2fabd1c73d17ed78f399439f9d2ea2a0380" }
+hayro-jbig2 = { git = "https://github.com/storytold/craft-libs", rev = "149eb2fabd1c73d17ed78f399439f9d2ea2a0380" }
+hayro-cmap = { git = "https://github.com/storytold/craft-libs", rev = "149eb2fabd1c73d17ed78f399439f9d2ea2a0380" }
+hayro-postscript = { git = "https://github.com/storytold/craft-libs", rev = "149eb2fabd1c73d17ed78f399439f9d2ea2a0380" }
+krilla = { git = "https://github.com/storytold/craft-libs", rev = "149eb2fabd1c73d17ed78f399439f9d2ea2a0380" }
 # 上游 main（0a702cc0）新增：pathops 依赖的 linesweeper 指向另一个 craft-libs rev。
 # 不抄这条会去 crates.io 拉未打补丁的 linesweeper，与新版 pathops 的 API 不匹配。
-linesweeper = { git = "https://github.com/storytold/craft-libs", rev = "186a229c8da8db5916f8a863dfd894f1879af735" }
+linesweeper = { git = "https://github.com/storytold/craft-libs", rev = "149eb2fabd1c73d17ed78f399439f9d2ea2a0380" }
 # egui 全家桶：vectorcraft 用的 fork，rev 必须与上游锁一致。
 ecolor = { git = "https://github.com/storytold/egui.git", rev = "14c39fed181756be6f357c284354e0ab55b64443" }
 emath = { git = "https://github.com/storytold/egui.git", rev = "14c39fed181756be6f357c284354e0ab55b64443" }
