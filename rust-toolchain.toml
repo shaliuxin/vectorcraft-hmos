@@ -1,0 +1,5 @@
+# v0.26.0 起上游 MSRV 升到 1.100（vectorcraft/rust-toolchain.toml 钉 channel = "1.100.0"）。
+# 本机默认 stable 是 1.99.1，不满足 rust-version = "1.100"，故项目级钉 1.100.0。
+# 1.100.0 工具链已补装 rust-std-{aarch64,x86_64}-unknown-linux-ohos 组件（官方源有该组件）。
+[toolchain]
+channel = "1.100.0"

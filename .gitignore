@@ -42,3 +42,6 @@ scripts/dev.local.env
 
 # Local tooling (e.g. portable gh CLI) — never part of the project
 tools/
+
+# Vendored crate 的本地构建缓存（standalone cargo check 产物，绝不入库）
+third_party/*/target/

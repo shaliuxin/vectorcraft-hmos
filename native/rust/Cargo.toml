@@ -1,6 +1,6 @@
 [package]
 name = "vectorcraft-hmos"
-version = "0.25.3"
+version = "0.26.0"
 edition = "2021"
 license = "MIT OR Apache-2.0"
 publish = false
@@ -29,8 +29,8 @@ vectorcraft-engine = { path = "../../../vectorcraft/crates/engine" }
 # v0.25.0 起宿主缝由 craft 运行时驱动：`embed::install` / `embed::before_input` /
 # `embed::logic` / `InstallSpec` / `ShellInfo` / `ui_fonts` 全部经 craft 的 `ui`/`host`/`window`
 # re-export 暴露（与上游 apps/vectorcraft、apps/vectorcraft-web 同一依赖）。rev 必须与
-# vectorcraft 根 Cargo.toml 的 craft 依赖一致（craft-libs @ 22334cf0）。
-craft = { git = "https://github.com/storytold/craft-libs", rev = "22334cf00f062aa4a34d8a4a26257e4397f46cb7" }
+# vectorcraft 根 Cargo.toml 的 craft 依赖一致（craft-libs @ a4363336）。
+craft = { git = "https://github.com/storytold/craft-libs", rev = "a4363336e19f4bdace98c2a4ea05e420e02ebe1c" }
 # egui 0.37 / egui-wgpu 0.37：与 vectorcraft 根 Cargo.toml 的 [patch] 同一 git fork rev，
 # 否则跨边界 egui 类型全对不上。egui features 与 ui-egui 保持一致（bytemuck/default_fonts/monochrome_emoji_fonts）。
 egui = { version = "0.37", features = ["bytemuck", "default_fonts", "monochrome_emoji_fonts"] }
@@ -61,33 +61,43 @@ libc = "0.2"
 # 版本/实现不匹配而编译失败。
 [patch.crates-io]
 # PDF 依赖：vectorcraft-pdf 经 workspace 引 hayro/krilla，patch 到 craft-libs 的 rev。
-hayro-syntax = { git = "https://github.com/storytold/craft-libs", rev = "22334cf00f062aa4a34d8a4a26257e4397f46cb7" }
-hayro-interpret = { git = "https://github.com/storytold/craft-libs", rev = "22334cf00f062aa4a34d8a4a26257e4397f46cb7" }
-hayro-jbig2 = { git = "https://github.com/storytold/craft-libs", rev = "22334cf00f062aa4a34d8a4a26257e4397f46cb7" }
-hayro-cmap = { git = "https://github.com/storytold/craft-libs", rev = "22334cf00f062aa4a34d8a4a26257e4397f46cb7" }
-hayro-postscript = { git = "https://github.com/storytold/craft-libs", rev = "22334cf00f062aa4a34d8a4a26257e4397f46cb7" }
-krilla = { git = "https://github.com/storytold/craft-libs", rev = "22334cf00f062aa4a34d8a4a26257e4397f46cb7" }
+hayro-syntax = { git = "https://github.com/storytold/craft-libs", rev = "a4363336e19f4bdace98c2a4ea05e420e02ebe1c" }
+hayro-interpret = { git = "https://github.com/storytold/craft-libs", rev = "a4363336e19f4bdace98c2a4ea05e420e02ebe1c" }
+hayro-jbig2 = { git = "https://github.com/storytold/craft-libs", rev = "a4363336e19f4bdace98c2a4ea05e420e02ebe1c" }
+hayro-cmap = { git = "https://github.com/storytold/craft-libs", rev = "a4363336e19f4bdace98c2a4ea05e420e02ebe1c" }
+hayro-postscript = { git = "https://github.com/storytold/craft-libs", rev = "a4363336e19f4bdace98c2a4ea05e420e02ebe1c" }
+krilla = { git = "https://github.com/storytold/craft-libs", rev = "a4363336e19f4bdace98c2a4ea05e420e02ebe1c" }
 # 上游 main（0a702cc0）新增：pathops 依赖的 linesweeper 指向另一个 craft-libs rev。
 # 不抄这条会去 crates.io 拉未打补丁的 linesweeper，与新版 pathops 的 API 不匹配。
-linesweeper = { git = "https://github.com/storytold/craft-libs", rev = "22334cf00f062aa4a34d8a4a26257e4397f46cb7" }
+linesweeper = { git = "https://github.com/storytold/craft-libs", rev = "a4363336e19f4bdace98c2a4ea05e420e02ebe1c" }
+# v0.26.0 上游新增：skrifa 0.44（epaint/glifo/usvg 的字体后端，带自动 hinter 长蓝区退出修补）。
+# 不抄这条会去 crates.io 拉未打补丁的 skrifa，与上游渲染栈不匹配。
+skrifa = { git = "https://github.com/storytold/craft-libs", rev = "a4363336e19f4bdace98c2a4ea05e420e02ebe1c" }
 # egui 全家桶：vectorcraft 用的 fork，rev 必须与上游锁一致。
-ecolor = { git = "https://github.com/storytold/egui.git", rev = "6efc317490d9aaac118cd7a2bc9471b0a2eca96d" }
-emath = { git = "https://github.com/storytold/egui.git", rev = "6efc317490d9aaac118cd7a2bc9471b0a2eca96d" }
-epaint = { git = "https://github.com/storytold/egui.git", rev = "6efc317490d9aaac118cd7a2bc9471b0a2eca96d" }
-epaint_default_fonts = { git = "https://github.com/storytold/egui.git", rev = "6efc317490d9aaac118cd7a2bc9471b0a2eca96d" }
-egui = { git = "https://github.com/storytold/egui.git", rev = "6efc317490d9aaac118cd7a2bc9471b0a2eca96d" }
-egui-winit = { git = "https://github.com/storytold/egui.git", rev = "6efc317490d9aaac118cd7a2bc9471b0a2eca96d" }
-egui-wgpu = { git = "https://github.com/storytold/egui.git", rev = "6efc317490d9aaac118cd7a2bc9471b0a2eca96d" }
-egui_glow = { git = "https://github.com/storytold/egui.git", rev = "6efc317490d9aaac118cd7a2bc9471b0a2eca96d" }
-egui_extras = { git = "https://github.com/storytold/egui.git", rev = "6efc317490d9aaac118cd7a2bc9471b0a2eca96d" }
-egui_kittest = { git = "https://github.com/storytold/egui.git", rev = "6efc317490d9aaac118cd7a2bc9471b0a2eca96d" }
-egui_system_font_provider = { git = "https://github.com/storytold/egui.git", rev = "6efc317490d9aaac118cd7a2bc9471b0a2eca96d" }
-eframe = { git = "https://github.com/storytold/egui.git", rev = "6efc317490d9aaac118cd7a2bc9471b0a2eca96d" }
-egui_demo_lib = { git = "https://github.com/storytold/egui.git", rev = "6efc317490d9aaac118cd7a2bc9471b0a2eca96d" }
-egui_inspection = { git = "https://github.com/storytold/egui.git", rev = "6efc317490d9aaac118cd7a2bc9471b0a2eca96d" }
-winit = { git = "https://github.com/storytold/winit.git", rev = "3fd7ae64762f82a73b78bd24f453f82c4291067d" }
+ecolor = { git = "https://github.com/storytold/egui.git", rev = "2bb73d8a200c75634e547460124e6ed1b280547f" }
+emath = { git = "https://github.com/storytold/egui.git", rev = "2bb73d8a200c75634e547460124e6ed1b280547f" }
+epaint = { git = "https://github.com/storytold/egui.git", rev = "2bb73d8a200c75634e547460124e6ed1b280547f" }
+epaint_default_fonts = { git = "https://github.com/storytold/egui.git", rev = "2bb73d8a200c75634e547460124e6ed1b280547f" }
+egui = { git = "https://github.com/storytold/egui.git", rev = "2bb73d8a200c75634e547460124e6ed1b280547f" }
+egui-winit = { git = "https://github.com/storytold/egui.git", rev = "2bb73d8a200c75634e547460124e6ed1b280547f" }
+egui-wgpu = { git = "https://github.com/storytold/egui.git", rev = "2bb73d8a200c75634e547460124e6ed1b280547f" }
+egui_glow = { git = "https://github.com/storytold/egui.git", rev = "2bb73d8a200c75634e547460124e6ed1b280547f" }
+egui_extras = { git = "https://github.com/storytold/egui.git", rev = "2bb73d8a200c75634e547460124e6ed1b280547f" }
+egui_kittest = { git = "https://github.com/storytold/egui.git", rev = "2bb73d8a200c75634e547460124e6ed1b280547f" }
+egui_system_font_provider = { git = "https://github.com/storytold/egui.git", rev = "2bb73d8a200c75634e547460124e6ed1b280547f" }
+eframe = { git = "https://github.com/storytold/egui.git", rev = "2bb73d8a200c75634e547460124e6ed1b280547f" }
+egui_demo_lib = { git = "https://github.com/storytold/egui.git", rev = "2bb73d8a200c75634e547460124e6ed1b280547f" }
+egui_inspection = { git = "https://github.com/storytold/egui.git", rev = "2bb73d8a200c75634e547460124e6ed1b280547f" }
+winit = { git = "https://github.com/storytold/winit.git", rev = "60d49bec0ab21a0f085dd0f89587771d42fdeda4" }
 # wgpu-hal：鸿蒙 GLES 需 uniform-block 修补。vectorcraft 与 gridcraft 同为 wgpu 30.0.1，
 # 直接沿用 solidcraft 验证过的 30.0.1；目录不存在即报错。
 wgpu-hal = { path = "../../third_party/wgpu-hal-30.0.1" }
+# nix：v0.26.0 上游新增 vectorcraft-cut（切割 plotting 设备）→ serialport 4.x → nix 0.26.4。
+# nix 0.26.4 的 Linux 专属分支（O_FSYNC / __fsword_t / ST_RELATIME / SigevThreadId match）
+# 在 OHOS（target_os="linux" + target_env="ohos"）被误启用，而 libc 的 OHOS 分支缺这些
+# 符号 → 7 个编译错误（E0425×6 + E0004×1）。按 wgpu-hal 先例 vendored 进 third_party，
+# 做 4 处 target_env="ohos" 门控修补（各处带 OHOS port 注释）；上游 crate 零改动。
+# 注：zip 用的 nix 0.32.0 上游已自带 OHOS 排除，不受本 patch 影响（版本不满足 ^0.26）。
+nix = { path = "../../third_party/nix-0.26.4" }
 
 [workspace]
